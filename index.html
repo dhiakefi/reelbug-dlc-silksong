@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reelbug Scanner</title>
+<meta name="claude:search" content="A fan-made Silksong Sea of Sorrow save checker. Copy the save folder path, open your user1.dat file, and see picture cards for the Reelbugs left to catch, still in your bag, or delivered, with fishing spots, lures and a circled map for each. The file is read in your browser.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Figtree:wght@400;500;700&display=swap">
+<style>
+/* deep-sea field guide: steps, then a filterable specimen grid */
+:root{color-scheme:dark;--ink:#06121a;--panel:#0d212c;--line:#1e3d4b;--bone:#eaf2ee;--mute:#8faab3;--teal:#54d6c4;--amber:#f0b35a;--blue:#7cc4ff;--display:"Cormorant Garamond",Georgia,serif;--body:Figtree,system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(110% 50% at 50% 0,#14455a 0,var(--ink) 70%) no-repeat,var(--ink);color:var(--bone);font:15px/1.45 var(--body)}
+main{max-width:1040px;margin:0 auto;padding:32px 16px 80px}
+h1,h2{font-family:var(--display);margin:0;line-height:1.05;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+button,summary{cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{font-size:clamp(40px,8vw,64px)}
+.sub{margin:8px 0 24px;color:var(--mute);max-width:55ch}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.step h2{font-size:24px;margin-bottom:10px}
+.os{display:flex;gap:6px;margin-bottom:8px}
+.os button{background:none;border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:13px;color:var(--mute)}
+.os button[aria-pressed=true]{border-color:var(--teal);color:var(--bone)}
+#path{display:block;width:100%;text-align:left;background:#000;border:1px solid var(--line);border-radius:10px;padding:12px}
+#path:hover{border-color:var(--teal)}
+#path code{display:block;font-size:13px;overflow-wrap:anywhere}
+#path span{display:block;margin-top:8px;color:var(--teal);font-weight:700;font-size:13px}
+.hint{margin:10px 0 0;color:var(--mute);font-size:13px}
+#drop{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:132px;border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;cursor:pointer}
+#drop:hover,#drop.over,#drop:focus-within{border-color:var(--teal);background:#0f2b33}
+#drop strong{font-size:18px}
+#drop span{color:var(--mute);font-size:13px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+#msg{margin:12px 0 0;color:var(--amber);min-height:1px}
+</style>
+<h1>Reelbug Scanner</h1>
+<p class="sub">Silksong: Sea of Sorrow. Open your save and see exactly which of the 60 Reelbugs you still need, and where they bite.</p>
+<div class="steps">
+<section class="step">
+<h2>1. Copy the save folder</h2>
+<div class="os" role="group" aria-label="Your system"><button data-os="win">Windows</button><button data-os="mac">macOS</button><button data-os="linux">Linux</button></div>
+<button id="path" type="button"><code id="pathText"></code><span id="pathState" aria-live="polite">Click to copy</span></button>
+<p class="hint" id="pathHint"></p>
+</section>
+<section class="step">
+<h2>2. Open your save</h2>
+<label id="drop"><input id="file" type="file" accept=".dat"><strong>Choose or drop user1.dat</strong><span>user2.dat is slot 2, and so on. Read on your device, never uploaded or changed. PC saves only.</span></label>
+<p id="msg" role="status"></p>
+</section>
+</div>
+
+<style>
+#summary{margin-top:28px}
+.total{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.total b{font:700 56px/1 var(--display);color:var(--teal);font-variant-numeric:tabular-nums}
+.total span{color:var(--mute)}
+#copy{margin-left:auto;align-self:center;background:var(--teal);color:#05201d;border:0;border-radius:10px;padding:10px 16px;font-weight:700}
+.bar{display:flex;height:12px;margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.bar i{background:var(--teal)}
+.bar u{background:var(--amber)}
+#out{width:100%;height:160px;margin-top:10px;background:#000;color:var(--bone);border:1px solid var(--line);border-radius:8px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:8px 14px}
+.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#05201d;font-weight:700}
+#q{flex:1 1 200px;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:8px 16px}
+</style>
+<div id="summary" hidden></div>
+<div class="tools"><span id="chips" style="display:contents"></span><input id="q" type="search" placeholder="Search a name or place" aria-label="Search"></div>
+
+<style>
+.area{margin-top:28px}
+.area h2{font-size:26px;margin-bottom:10px}
+.area h2 small{font:500 14px var(--body);color:var(--mute);margin-left:8px}
+ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:10px}
+.card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0}
+.pic{position:relative;aspect-ratio:4/3;display:grid;place-items:center;background:#000}
+.pic img{height:88%;aspect-ratio:1;object-fit:contain}
+.pic .none{width:54px;height:54px;border-radius:50%;border:5px solid var(--c)}
+.pic b{position:absolute;top:6px;left:10px;font:500 12px var(--body);color:var(--mute)}
+.info{padding:10px 12px 12px;border-top:3px solid var(--c)}
+.info strong{display:block;font-size:16px;line-height:1.2}
+.info small{display:block;color:var(--mute);margin-top:4px}
+.badge{display:inline-block;margin-top:8px;font-size:12px;border:1px solid currentColor;border-radius:99px;padding:1px 9px}
+.lava{color:var(--amber)}.blood{color:var(--blue)}.done{color:var(--teal)}.bag{color:var(--amber)}
+.card.miss .pic img{opacity:.28;filter:grayscale(.6)}
+.card.miss strong{color:var(--mute)}
+.spot{display:block;text-align:left;background:none;border:0;padding:0;margin-top:4px;color:var(--mute);font-size:13px}
+.spot span{display:block;margin-top:3px;color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+.spot:hover{color:var(--bone)}
+#peek{position:fixed;z-index:5;width:min(440px,calc(100vw - 24px));border:2px solid var(--teal);border-radius:12px;overflow:hidden;background:#000;box-shadow:0 14px 40px #000a;pointer-events:none}
+#peek img{display:block;width:100%;height:auto;aspect-ratio:92/52;object-fit:contain}
+dialog{width:min(920px,calc(100vw - 24px));padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--bone)}
+dialog::backdrop{background:#000c}
+dialog img{display:block;width:100%;height:auto;background:#000}
+.sheet{padding:14px 16px}
+.sheet h2{font-size:28px}
+.sheet p{margin:6px 0 14px;color:var(--mute)}
+.sheet a{color:var(--teal);margin-right:16px}
+.sheet button{float:right;background:var(--teal);color:#05201d;border:0;border-radius:10px;padding:8px 16px;font-weight:700}
+.empty{margin-top:28px;color:var(--mute);text-align:center}
+footer{margin-top:40px;color:var(--mute);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+footer a{color:var(--teal)}
+</style>
+<div id="result"></div>
+<div id="peek" hidden><img alt="" width="920" height="518"></div>
+<dialog id="mapbox" aria-labelledby="mapName"><img id="mapImg" alt="" width="920" height="518"><div class="sheet"><button type="button" id="mapClose">Close</button><h2 id="mapName"></h2><p id="mapSpot"></p><a id="mapLink" target="_blank" rel="noopener noreferrer"></a></div></dialog>
+<footer>Free, unofficial fan tool. Hollow Knight: Silksong and its art belong to Team Cherry. Save reading and fish codenames are based on the <a href="https://github.com/omarbhl/sea-of-sorrow-fishing">open-source checklist by omarbhl</a>. Creature pictures and spot maps come from the same project. Fishing spots come from early community guides.</footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+<script>
+const REGIONS=[["Open sea and coast","#54d6c4"],["Gamorga","#7cc4ff"],["Drowned Depths","#4fbfae"],["Moss Grotto","#7ec96b"],["Lava waters","#f0a04a"],["Greymoor and Wisp Thicket","#8fd07a"],["Shellwood and Weavenest","#b9c96b"],["High Halls and Underworks","#e8e8e8"],["The Slab and Mount Fay","#8fb4ff"],["Sinner's Road, Bilewater, Ducts","#d8f27a"],["Pale Lake and Memorium","#d9d2f0"]];
+const D=[];
+function add(r,lure,rows){rows.forEach(([name,spot])=>D.push({n:D.length+1,name,spot,r,lure}))}
+add(0,"std",[["Spindlefin","Twin Isles, Salty Shell, The Pillars"],["Slig","Pharloom Bay, Twin Isles, Salty Shell, Scourer's Fort, Drowned Depths entrance"],["Squibble","Pharloom Bay, Scourer's Fort, Saltbreak Manor"],["Flinnlin","Scourer's Fort, Saltbreak Manor"],["Sea Criggle","Pharloom Bay, Clambite Cove"],["Salt Urchin","Clambite Cove, Salty Shell"],["Cuegong","Saltbreak Manor, The Pillars"],["Shell Hermit","Sharpshoal Reef"],["Pod Hermit","Sharpshoal Reef"],["Cone Hermit","Sharpshoal Reef"],["Red Grendis","The Pillars, Clambite Cove"]]);
+add(1,"blood",[["Plasmified Squibble","Gamorga"],["Watertokk","Gamorga"],["Plasmella","Gamorga"]]);
+add(2,"std",[["Sorsha","Drowned Depths, upper pools"],["Lydra","Drowned Depths"],["Laoma","Drowned Depths, upper pools"],["Sea Gel","Drowned Depths, upper pools"]]);
+add(2,"blood",[["Plasmified Gel","Drowned Depths"],["Plasmamor","Drowned Depths"]]);
+add(2,"std",[["Grand Sea Gel","Drowned Depths, lowest pool"],["Lady's Veil","Drowned Depths, lowest pool"]]);
+add(3,"std",[["Mosspuggle","Moss Grotto, Memorium"],["Pendralin","Moss Grotto, Memorium"],["Chask","Moss Grotto, Memorium"]]);
+add(4,"lava",[["Marrowmunda","The Marrow, Deep Docks, Far Fields"],["Borne","The Marrow, Deep Docks, Far Fields"],["Chuttle","The Marrow, Deep Docks, Far Fields"],["Gem Chuttle","Deep Docks, past the simple gate"],["Lavaslig","Deep Docks, Underworks"],["Skurklin","Far Fields"]]);
+add(4,"std",[["Salornia","Far Fields, Sprintmaster Swift's cave"]]);
+add(5,"std",[["Greyleaf","Greymoor, Wisp Thicket"],["Raggle","Greymoor, Wisp Thicket"],["Squarb","Greymoor, Wisp Thicket"],["Ooglig","Wisp Thicket, left pool"]]);
+add(6,"std",[["Pondpollo","Shellwood, Memorium"],["Splinterswim","Shellwood, Memorium"],["Mandara","Shellwood, Memorium"],["Servitor Lis","Weavenest Atla"]]);
+add(7,"std",[["Gildspindle","High Halls"],["Engel","High Halls"]]);
+add(7,"lava",[["Smelg","Underworks Cauldron"],["Shardfin","Underworks Cauldron or Far Fields lava"]]);
+add(8,"std",[["Crust Urchin","The Slab, lowest pit"],["Okara-kara","Mount Fay"],["Mneminite","Mount Fay"],["Mnemonodite","Mount Fay, Brightvein"]]);
+add(9,"std",[["Scutter","Sinner's Road, Bilewater, Putrified Ducts, Shellwood, Wisp Thicket, The Slab, Memorium"],["Mucklip","Sinner's Road, Bilewater, Putrified Ducts"],["Squittle","Bilewater, Putrified Ducts"],["Morg","Bilewater, Putrified Ducts"],["Scradlug","Bilewater by the Slubberlugs, or Pharloom Bay's Bilewater cave"],["Golsac","Sinner's Road, Bilewater, Putrified Ducts"],["Spit Squittle","Putrified Ducts"],["Gorrag","Putrified Ducts"]]);
+add(10,"std",[["Whitewing","Pale Lake, Bilewater (Trail's End), Swift's cave"],["Fleur","Pale Lake, Bilewater (Trail's End), Swift's cave"],["Floonid","Pale Lake, Bilewater (Trail's End), Swift's cave"],["Greenleaf","Memorium, western side"]]);
+
+const SPOTS={"1": "The Pillars, or Twin Isles shore / submarine spot", "2": "Pharloom Bay, water next to the submarine. Also Drowned Depths submarine spot", "3": "Saltbreak Manor right-end gazebo. Also Scourer's Fort shore, Pharloom Bay or Twin Isles submarine", "4": "Saltbreak Manor gazebo. Also open sea from the boat / Reeler's Raft", "5": "Pharloom Bay waterfront, or Clambite Cove submarine spot", "6": "Clambite Cove, water outside the Salty Shell / Salty Shell submarine spot", "7": "Saltbreak Manor gazebo, or The Pillars", "8": "Sharpshoal Reef only, middle section / submarine spot", "9": "Sharpshoal Reef only, centre", "10": "Sharpshoal Reef only, centre", "11": "Clambite Cove, The Pillars, or Hatchery Rock submarine spot", "12": "Gamorga, any water / submarine spot", "13": "Gamorga, any water / submarine spot", "14": "Gamorga, any water / submarine spot", "15": "Drowned Depths upper pools / submarine spot", "16": "Drowned Depths upper pools / submarine spot", "17": "Drowned Depths, calm water at the top / upper pools", "18": "Drowned Depths, calm water at the top / upper pools", "19": "Drowned Depths, calm water at the top / any water", "20": "Drowned Depths, centre calm water / any water", "21": "Drowned Depths, deepest / underground pool", "22": "Drowned Depths, deepest / underground pool", "23": "Moss Grotto, bottom-left pool; also Wormways waters", "24": "Moss Grotto, bottom-left pool; also Weavenest Atla waters", "25": "The Marrow lava (Lava Lure); Moss Grotto water (Standard Lure)", "26": "The Marrow bottom lava pools, or Deep Docks lava", "27": "The Marrow bottom lava, or Deep Docks lava", "28": "The Marrow lava, or Deep Docks lava", "29": "Deep Docks, beyond the simple gate / below Forge Daughter", "30": "Deep Docks lava pools", "31": "Far Fields, lava lake in the Fourth Chorus boss arena", "32": "Far Fields, Sprintmaster Swift race arena / cave", "33": "Greymoor pool near the Bellhart entrance / Bellway", "34": "Greymoor pool near Bellhart / Bellway", "35": "Greymoor Craw Lake / crow lake only, not the Bellway pool", "36": "Wisp Thicket, left pool only", "37": "Lower Shellwood near Bellhart, or any Shellwood water", "38": "Shellwood, left of the Bell Beast station, or any Shellwood water", "39": "Shellwood, left of the Bell Beast station, or any Shellwood water", "40": "Weavenest Atla, pools by the Weaver shrine / next to the bench", "41": "High Halls, still water / upper tower waters", "42": "High Halls, high-placed / upper tower waters only", "43": "The Cauldron, Underworks", "44": "Far Fields, Fourth Chorus boss arena lava", "45": "The Slab, crust section", "46": "Mount Fay pools up top, or anywhere in Mount Fay", "47": "Mount Fay pools up top, or anywhere in Mount Fay", "48": "Mount Fay Brightvein cave / pools up top", "49": "Shellwood", "50": "Muckmaggot-infested waters in Bilewater or Sinner's Road", "51": "Bilewater main / lower maggot pools, tall pool room", "52": "Bilewater tall / lower pools, Putrified Ducts, or Sinner's Road", "53": "Bilewater side long pool toward the secret Groal bench, only below the Slibberlug platforms", "54": "Bilewater upper muckwater / outside the Exhaust Organ, or Putrified Ducts", "55": "Putrified Ducts, lower pools / anywhere in the Ducts", "56": "Putrified Ducts right part / lower pools only", "57": "Pale Lake, Fleatopia", "58": "Pale Lake / Fleatopia", "59": "Pale Lake / Fleatopia", "60": "Verdania, or the green section of the Memorium"};D.forEach(b=>b.spot=SPOTS[b.n]);
+const CODES={"Spindle": 1, "Sea Slug": 2, "Prawn Baby": 3, "Flit": 4, "Sea Crab": 5, "Urchin": 6, "Cucumber": 7, "Hermit Basic": 8, "Hermit Pod": 9, "Pod Hermit": 9, "Hermit Point": 10, "Hermit Cone": 10, "Cone Hermit": 10, "Red Crab": 11, "Blue Prawn": 12, "Blue Tock": 13, "Deep Jelly": 14, "Seahorse": 15, "Worm": 16, "Kelp Jelly": 17, "Jelly": 18, "Blue Jelly": 19, "Deep Worm": 20, "Grand Jelly": 21, "Deep Fly": 22, "Moss": 23, "Dragonfly": 24, "Bone Worm Tiny": 25, "Bone Basic": 26, "Bone Worm": 27, "Rock": 28, "Rock Glow": 29, "Tar Slug": 30, "Bone Urchin": 31, "Sail": 32, "Redleaf": 33, "Greyrag": 34, "Chunky": 35, "Wispcroak": 36, "Pondskater": 37, "Stick Insect": 38, "Kite": 39, "Servitor": 40, "Gold Spindle": 41, "Angel": 42, "Cauldron Bug": 43, "Shardswimmer": 44, "Coralnut": 45, "Iceshard": 46, "Iceflake": 47, "Grand Iceflake": 48, "Scuttler": 49, "Mucklip": 50, "Mosquito Larva": 51, "Swamp Worm": 52, "Muckbaby": 53, "Goldsack": 54, "Mosquito Spit Larva": 55, "Gourd": 56, "Redwing": 57, "White Flit": 58, "Long Kite": 59, "Cloverleaf": 60};
+const IMAGES={"1": "img/spindlefin.webp", "2": "img/slig.webp", "3": "img/squibble.webp", "4": "img/flinnlin.webp", "5": "img/sea-criggle.webp", "6": "img/salt-urchin.webp", "7": "img/cuegong.webp", "8": "img/shell-hermit.webp", "9": "img/pod-hermit.webp", "10": "img/cone-hermit.webp", "11": "img/red-grendis.webp", "12": "img/plasmified-squibble.webp", "13": "img/watertokk.webp", "14": "img/plasmella.webp", "15": "img/sorsha.webp", "16": "img/lydra.webp", "17": "img/laoma.webp", "18": "img/sea-gel.webp", "19": "img/plasmified-gel.webp", "20": "img/plasmamor.webp", "21": "img/grand-sea-gel.webp", "22": "img/ladys-veil.webp", "23": "img/mosspuggle.webp", "24": "img/pendralin.webp", "25": "img/chask.webp", "26": "img/marrowmunda.webp", "27": "img/borne.webp", "28": "img/chuttle.webp", "29": "img/gem-chuttle.webp", "30": "img/lavaslig.webp", "31": "img/skurklin.webp", "32": "img/salornia.webp", "33": "img/greyleaf.webp", "34": "img/raggle.webp", "35": "img/squarb.webp", "36": "img/ooglig.webp", "37": "img/pondpollo.webp", "38": "img/splinterswim.webp", "39": "img/mandara.webp", "40": "img/servitor-lis.webp", "41": "img/gildspindle.webp", "42": "img/engel.webp", "43": "img/smelg.webp", "44": "img/shardfin.webp", "45": "img/crust-urchin.webp", "46": "img/okara-kara.webp", "47": "img/mneminite.webp", "48": "img/mnemonodite.webp", "49": "img/scutter.webp", "50": "img/mucklip.webp", "51": "img/squittle.webp", "52": "img/morg.webp", "53": "img/scradlug.webp", "54": "img/golsac.webp", "55": "img/spit-squittle.webp", "56": "img/gorrag.webp", "57": "img/whitewing.webp", "58": "img/fleur.webp", "59": "img/floonid.webp", "60": "img/greenleaf.webp"};
+const $=id=>document.getElementById(id);
+const LURE={lava:"Lava Lure",blood:"Lifeblood Lure"};
+let state=null,filter="all";
+function readSave(bytes){
+  let pos=22,len=0,shift=0,b;
+  do{ if(pos>=bytes.length||shift>28)throw 0; b=bytes[pos++]; len|=(b&127)<<shift; shift+=7 }while(b&128);
+  const b64=new TextDecoder().decode(bytes.subarray(pos,pos+len));
+  const plain=CryptoJS.AES.decrypt({ciphertext:CryptoJS.enc.Base64.parse(b64)},CryptoJS.enc.Utf8.parse("UKu52ePUBwetZ9wNX88o54dnfKRu0T1l"),{mode:CryptoJS.mode.ECB,padding:CryptoJS.pad.Pkcs7});
+  const pd=JSON.parse(plain.toString(CryptoJS.enc.Utf8)).playerData;
+  if(!pd)throw 0;
+  return pd;
+}
+function analyse(pd){
+  const state={},unknown=new Set();
+  const mark=(name,s)=>{const code=name.replace(/^Reelbug\s+/,""),n=Object.hasOwn(CODES,code)?CODES[code]:0;if(!n)unknown.add(code);else if(state[n]!=="done")state[n]=s};
+  for(const e of pd.ReelbugsDeposited?.savedData||[]) if(e.Data?.IsDeposited===true) mark(e.Name,"done");
+  for(const e of pd.Collectables?.savedData||[]) if(e.Name?.startsWith("Reelbug ")&&e.Data?.Amount>0) mark(e.Name,"bag");
+  return {state,unknown:[...unknown]};
+}
+const PATHS={
+  win:["%USERPROFILE%\\AppData\\LocalLow\\Team Cherry\\Hollow Knight Silksong","Then click Choose below, paste into the address bar of the file window, press Enter and open the numbered folder."],
+  mac:["~/Library/Application Support/unity.Team-Cherry.Silksong","Then click Choose below, press Cmd+Shift+G, paste, press Enter and open the numbered folder."],
+  linux:["~/.config/unity3d/Team Cherry/Hollow Knight Silksong","Then click Choose below, press Ctrl+L, paste, press Enter and open the numbered folder."]};
+let os=/Mac/i.test(navigator.userAgent)?"mac":/Linux/i.test(navigator.userAgent)&&!/Android/i.test(navigator.userAgent)?"linux":"win";
+function showPath(){
+  $("pathText").textContent=PATHS[os][0];$("pathHint").textContent=PATHS[os][1];$("pathState").textContent="Click to copy";
+  document.querySelectorAll("[data-os]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.os===os));
+}
+async function copy(s){try{await navigator.clipboard.writeText(s);return true}catch(e){return false}}
+$("path").onclick=async()=>{
+  const ok=await copy(PATHS[os][0]);
+  if(!ok){const r=document.createRange();r.selectNodeContents($("pathText"));getSelection().removeAllRanges();getSelection().addRange(r)}
+  $("pathState").textContent=ok?"Copied!":"Selected. Press Ctrl+C or Cmd+C to copy.";
+};
+document.querySelectorAll("[data-os]").forEach(b=>b.onclick=()=>{os=b.dataset.os;showPath()});
+
+const status=b=>state?state[b.n]||"miss":null;
+function card(b){
+  const s=status(b),c=REGIONS[b.r][1];
+  const pic=IMAGES[b.n]?`<img src="${IMAGES[b.n]}" alt="${b.name}" width="200" height="200" loading="lazy">`:`<span class="none"></span>`;
+  return `<li class="card${s==="miss"?" miss":""}" style="--c:${c}"><div class="pic"><b>#${b.n}</b>${pic}</div><div class="info"><strong>${b.name}</strong><button type="button" class="spot" data-map="${b.n}" aria-label="Show ${b.name} on the map: ${b.spot}">${b.spot}<span>See the map</span></button>${LURE[b.lure]?`<span class="badge ${b.lure}">${LURE[b.lure]}</span> `:""}${s==="done"?'<span class="badge done">Delivered</span>':s==="bag"?'<span class="badge bag">In your bag</span>':s==="miss"?'<span class="badge">Not caught</span>':""}</div></li>`;
+}
+function render(){
+  const q=$("q").value.trim().toLowerCase();
+  const count=k=>D.filter(b=>status(b)===k).length;
+  $("chips").innerHTML=state?[["miss","Left to catch"],["bag","In bag"],["done","Delivered"],["all","All"]].map(([k,t])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${filter===k}">${t} ${k==="all"?60:count(k)}</button>`).join(""):"";
+  let groups=REGIONS.map(([name],r)=>({name,l:D.filter(b=>b.r===r&&(filter==="all"||status(b)===filter)&&(!q||(b.name+" "+b.spot+" "+name).toLowerCase().includes(q)))})).filter(g=>g.l.length);
+  if(filter==="miss")groups.sort((a,b)=>b.l.length-a.l.length);
+  $("result").innerHTML=groups.map(g=>`<section class="area"><h2>${g.name}<small>${g.l.length}</small></h2><ul>${g.l.map(card).join("")}</ul></section>`).join("")||`<p class="empty">${q?"Nothing matches your search.":filter==="miss"?"Nothing left to catch. Well done.":"Nothing here."}</p>`;
+}
+function show(result,unknown){
+  state=result;filter="miss";$("q").value="";
+  const done=D.filter(b=>state[b.n]==="done"),bag=D.filter(b=>state[b.n]==="bag"),miss=D.filter(b=>!state[b.n]);
+  const text=[`Silksong Reelbugs: ${done.length+bag.length}/60 caught`,"",`To catch (${miss.length}):`,...miss.map(b=>`- ${b.name}: ${b.spot}${LURE[b.lure]?" ("+LURE[b.lure]+")":""}`),...(bag.length?["",`To hand to Scratch (${bag.length}): ${bag.map(b=>b.name).join(", ")}`]:[])].join("\n");
+  $("summary").hidden=false;
+  $("summary").innerHTML=`<div class="total"><b>${done.length+bag.length}</b><span>of 60 caught${bag.length?`, ${bag.length} still to hand to Scratch`:""}</span><button type="button" id="copy">Copy my list</button></div><div class="bar" role="img" aria-label="${done.length} delivered, ${bag.length} in bag, ${miss.length} left"><i style="width:${done.length/.6}%"></i><u style="width:${bag.length/.6}%"></u></div>`;
+  $("msg").textContent=unknown.length?`Not recognised, so not counted: ${unknown.join(", ")}.`:"";
+  $("copy").onclick=async e=>{const btn=e.currentTarget;if(await copy(text)){btn.textContent="Copied!";return}if(!$("out"))$("summary").insertAdjacentHTML("beforeend",'<textarea id="out" aria-label="Your list" readonly></textarea>');$("out").value=text;$("out").select()};
+  render();
+}
+async function open(file){
+  if(!file)return;
+  if(file.size>5e6){$("msg").textContent="That file is too big to be a save. Pick user1.dat to user4.dat.";return}
+  if(!window.CryptoJS){$("msg").textContent="The reader didn't load. Check your connection and reload.";return}
+  try{
+    const {state:s,unknown}=analyse(readSave(new Uint8Array(await file.arrayBuffer())));
+    show(s,unknown);
+    if(!Object.keys(s).length)$("msg").textContent="No Reelbugs in this save yet. If that's wrong, try another slot.";
+  }catch(e){state=null;filter="all";$("summary").hidden=true;render();$("msg").textContent="Couldn't read that file. Pick user1.dat to user4.dat from your Silksong save folder."}
+}
+$("file").onchange=e=>{open(e.target.files[0]);e.target.value=""};
+for(const t of ["dragover","dragleave","drop"])$("drop").addEventListener(t,e=>{e.preventDefault();$("drop").classList.toggle("over",t==="dragover");if(t==="drop")open(e.dataTransfer.files[0])});
+$("chips").onclick=e=>{const b=e.target.closest("[data-f]");if(b){filter=b.dataset.f;render()}};
+$("q").oninput=render;
+const mapSrc=n=>IMAGES[n].replace("img/","map/");
+const peek=$("peek");
+const hidePeek=()=>peek.hidden=true;
+function showPeek(el){
+  const n=+el.dataset.map,r=el.getBoundingClientRect();
+  peek.firstElementChild.src=mapSrc(n);peek.hidden=false;
+  const w=peek.offsetWidth,h=peek.offsetHeight;
+  peek.style.left=Math.max(12,Math.min(r.left,innerWidth-w-12))+"px";
+  peek.style.top=(r.top-h-8>8?r.top-h-8:Math.min(r.bottom+8,innerHeight-h-8))+"px";
+}
+$("result").addEventListener("pointerover",e=>{const el=e.target.closest(".spot");if(el&&e.pointerType==="mouse")showPeek(el)});
+$("result").addEventListener("pointerout",e=>{const el=e.target.closest(".spot");if(el&&!el.contains(e.relatedTarget))hidePeek()});
+addEventListener("scroll",hidePeek,{passive:true});
+$("result").addEventListener("click",e=>{
+  const el=e.target.closest(".spot");if(!el)return;hidePeek();
+  const b=D[el.dataset.map-1],sea=b.r<3;
+  $("mapImg").src=mapSrc(b.n);$("mapImg").alt=`Map with the ${b.name} fishing spot circled`;
+  $("mapName").textContent=b.name;$("mapSpot").textContent=b.spot+(LURE[b.lure]?" · "+LURE[b.lure]:"");
+  $("mapLink").href=sea?"https://www.gamerguides.com/hollow-knight-silksong/maps/sea-of-sorrow-undersea":"https://game8.co/games/Hollow-Knight-Silksong/archives/547822";
+  $("mapLink").textContent=sea?"Open the full Sea of Sorrow map (Gamer Guides)":"Open the full Pharloom map (Game8)";
+  $("mapbox").showModal();
+});
+$("mapClose").onclick=()=>$("mapbox").close();
+$("mapbox").onclick=e=>{if(e.target===$("mapbox"))$("mapbox").close()};
+showPath();render();
+</script>
+</body>
+</html>
